@@ -14,7 +14,7 @@ from aiogram.exceptions import (
 )
 from aiogram.types import FSInputFile, InlineKeyboardMarkup
 
-from . import intensive
+from . import intensive, live_event
 from .db import Database
 from .handlers import send_profile, show_guide
 
@@ -61,12 +61,16 @@ async def lesson_worker(bot: Bot, db: Database) -> None:
 async def deliver_job(bot: Bot, db: Database, job) -> None:
     job_id = job["id"]
     builtin = job["content_kind"] == "intensive"
-    message_ids = [0, 1] if builtin else (
-        json.loads(job["source_message_ids"]) if job["source_message_ids"] else [job["source_message_id"]]
-    )
-    markup = intensive.keyboard() if builtin else (
-        InlineKeyboardMarkup.model_validate_json(job["reply_markup_json"]) if job["reply_markup_json"] else None
-    )
+    live = job["content_kind"] == "live_event"
+    if live:
+        message_ids = [0]
+        markup = live_event.keyboard()
+    elif builtin:
+        message_ids = [0, 1]
+        markup = intensive.keyboard()
+    else:
+        message_ids = json.loads(job["source_message_ids"]) if job["source_message_ids"] else [job["source_message_id"]]
+        markup = InlineKeyboardMarkup.model_validate_json(job["reply_markup_json"]) if job["reply_markup_json"] else None
     while True:
         current = db.job(job_id)
         if not current or current["state"] != "running":
@@ -84,7 +88,15 @@ async def deliver_job(bot: Bot, db: Database, job) -> None:
             continue
         attempts = db.attempt(job_id, user_id)
         try:
-            if builtin and part == 0:
+            if live:
+                photo = await bot.send_photo(
+                    chat_id=user_id, photo=current["media_file_id"] or FSInputFile(live_event.PHOTO),
+                    caption=live_event.TEXT, parse_mode="HTML", reply_markup=markup,
+                    show_caption_above_media=False,
+                )
+                if photo.photo:
+                    db.set_job_media(job_id, photo.photo[-1].file_id)
+            elif builtin and part == 0:
                 photo = await bot.send_photo(
                     chat_id=user_id, photo=current["media_file_id"] or FSInputFile(intensive.PHOTO),
                 )
