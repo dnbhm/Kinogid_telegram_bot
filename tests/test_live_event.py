@@ -281,7 +281,9 @@ class LiveStartupTests(unittest.IsolatedAsyncioTestCase):
                 job = db.campaign_job(live_event.CAMPAIGN_KEY)
                 self.assertEqual(job["state"], "pending")
                 self.assertEqual(job["send_at"], "2026-11-23T09:30:00+00:00")
-                self.assertEqual(len(db.recent_jobs()), 1)
+                self.assertEqual(db.connection.execute(
+                    "SELECT COUNT(*) FROM jobs WHERE campaign_key=?", (live_event.CAMPAIGN_KEY,)
+                ).fetchone()[0], 1)
                 self.assertIsNone(db.campaign_job(intensive.CAMPAIGN_KEY))
             finally:
                 db.close()

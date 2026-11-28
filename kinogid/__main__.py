@@ -8,7 +8,7 @@ from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError, TelegramUnauthorizedError
 from aiogram.types import BotCommand, BotCommandScopeChat, LinkPreviewOptions
 
-from . import content, intensive, live_event
+from . import ai_editors, content, intensive, live_event
 from .config import Config
 from .db import Database
 from .handlers import TrackingMiddleware, build_router
@@ -64,6 +64,13 @@ async def main() -> None:
                      live_job, job["state"])
         else:
             log.warning("23 ноября 2026, 12:30 МСК уже прошло; новый анонс эфира не создаётся.")
+        ai_job = ai_editors.register_automatic(db)
+        if ai_job is not None:
+            job = db.job(ai_job)
+            log.info("Пост про ИИ #%s: %s; 28 ноября 2026, 12:30 МСК. Подтверждение не требуется.",
+                     ai_job, job["state"])
+        else:
+            log.warning("28 ноября 2026, 12:30 МСК уже прошло; новая рассылка поста про ИИ не создаётся.")
         me = await bot.get_me()
         log.info("Запуск @%s", me.username)
         await bot.delete_webhook(drop_pending_updates=False)

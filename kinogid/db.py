@@ -262,7 +262,7 @@ class Database:
         superseded_keys: tuple[str, ...] = (), now: datetime | None = None,
     ) -> int | None:
         """Атомарно создаёт готовую очередь один раз, сохраняя отмену и результат отправки."""
-        if content_kind not in {"intensive", "live_event"}:
+        if content_kind not in {"intensive", "live_event", "ai_editors"}:
             raise ValueError("Unknown automatic campaign")
         current_time = now or utcnow()
         with self.connection:
