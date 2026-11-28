@@ -67,10 +67,10 @@ async def main() -> None:
         ai_job = ai_editors.register_automatic(db)
         if ai_job is not None:
             job = db.job(ai_job)
-            log.info("Пост про ИИ #%s: %s; 28 ноября 2026, 12:30 МСК. Подтверждение не требуется.",
+            log.info("Пост про ИИ #%s: %s; 28 ноября 2026, 13:00 МСК. Подтверждение не требуется.",
                      ai_job, job["state"])
         else:
-            log.warning("28 ноября 2026, 12:30 МСК уже прошло; новая рассылка поста про ИИ не создаётся.")
+            log.warning("28 ноября 2026, 13:00 МСК уже прошло; новая рассылка поста про ИИ не создаётся.")
         me = await bot.get_me()
         log.info("Запуск @%s", me.username)
         await bot.delete_webhook(drop_pending_updates=False)

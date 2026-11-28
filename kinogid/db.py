@@ -260,6 +260,7 @@ class Database:
     def ensure_automatic_campaign(
         self, campaign_key: str, send_at: datetime, *, content_kind: str,
         superseded_keys: tuple[str, ...] = (), now: datetime | None = None,
+        reschedule_pending: bool = False,
     ) -> int | None:
         """Атомарно создаёт готовую очередь один раз, сохраняя отмену и результат отправки."""
         if content_kind not in {"intensive", "live_event", "ai_editors"}:
@@ -276,6 +277,12 @@ class Database:
                 # Восстанавливаем только незавершённую регистрацию, не отменённую рассылку.
                 if job["state"] == "draft":
                     self.connection.execute("UPDATE jobs SET state='pending' WHERE id=?", (job["id"],))
+                if (reschedule_pending and job["state"] in {"draft", "pending"}
+                        and job["send_at"] != stamp(send_at)):
+                    # Доставленные части сохраняются, новые участники добавятся в новое время.
+                    self.connection.execute(
+                        "UPDATE jobs SET send_at=?, audience_ready=0 WHERE id=?", (stamp(send_at), job["id"]),
+                    )
                 return job["id"]
             if current_time >= send_at:
                 return None

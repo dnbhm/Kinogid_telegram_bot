@@ -85,7 +85,7 @@ class AiDeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.db.set_blocked(104, True)
         job_id = ai_editors.register_automatic(self.db, now=BEFORE)
         self.assertEqual(self.db.job(job_id)["state"], "pending")
-        self.assertEqual(self.db.job(job_id)["send_at"], "2026-11-28T09:30:00+00:00")
+        self.assertEqual(self.db.job(job_id)["send_at"], "2026-11-28T10:00:00+00:00")
         self.db.touch(person(105))
         with patch("kinogid.db.utcnow", return_value=ai_editors.SEND_AT - timedelta(seconds=1)):
             self.assertIsNone(self.db.next_job())
@@ -142,6 +142,45 @@ class AiDeliveryTests(unittest.IsolatedAsyncioTestCase):
         ai_editors.register_automatic(self.db, now=BEFORE)
         self.assertEqual(self.db.job(job_id)["state"], "cancelled")
 
+    async def test_existing_1230_queue_is_moved_to_1300_without_a_second_job(self):
+        old_at = ai_editors.SEND_AT.replace(hour=12, minute=30)
+        job_id = self.db.ensure_automatic_campaign(
+            ai_editors.CAMPAIGN_KEY, old_at, content_kind="ai_editors", now=old_at - timedelta(minutes=1))
+        self.db.close()
+        self.db = Database(self.path, frozenset({ADMIN}))
+        self.assertEqual(ai_editors.register_automatic(self.db, now=BEFORE), job_id)
+        self.assertEqual(self.db.job(job_id)["send_at"], "2026-11-28T10:00:00+00:00")
+        self.assertEqual(len(self.db.recent_jobs()), 1)
+        with patch("kinogid.db.utcnow", return_value=ai_editors.SEND_AT - timedelta(seconds=1)):
+            self.assertIsNone(self.db.next_job())
+        with patch("kinogid.db.utcnow", return_value=ai_editors.SEND_AT):
+            self.assertEqual(self.db.next_job()["id"], job_id)
+
+    async def test_move_preserves_delivered_users_and_includes_new_users(self):
+        old_at = ai_editors.SEND_AT.replace(hour=12, minute=30)
+        self.db.touch(person(100))
+        self.db.touch(person(101))
+        job_id = self.db.ensure_automatic_campaign(
+            ai_editors.CAMPAIGN_KEY, old_at, content_kind="ai_editors", now=old_at - timedelta(minutes=1))
+        with patch("kinogid.db.utcnow", return_value=old_at):
+            job = self.db.next_job()
+        self.bot.send_photo.side_effect = [self.photo, asyncio.CancelledError()]
+        with self.assertRaises(asyncio.CancelledError):
+            await deliver_job(self.bot, self.db, job)
+        self.db.close()
+        self.db = Database(self.path, frozenset({ADMIN}))
+        ai_editors.register_automatic(self.db, now=BEFORE)
+        self.db.touch(person(102))
+        with patch("kinogid.db.utcnow", return_value=ai_editors.SEND_AT):
+            job = self.db.next_job()
+        self.bot.send_photo = AsyncMock(return_value=self.photo)
+        await deliver_job(self.bot, self.db, job)
+        self.assertEqual([call.kwargs["chat_id"] for call in self.bot.send_photo.await_args_list], [101, 102])
+        self.assertEqual(self.db.job_counts(job_id)["sent"], 3)
+        self.assertEqual(self.db.user(100)["posts_received"], 1)
+        ai_editors.register_automatic(self.db, now=BEFORE)
+        self.assertEqual(self.db.job(job_id)["state"], "done")
+
 
 class AiStartupTests(unittest.IsolatedAsyncioTestCase):
     async def test_startup_at_november_28_queues_only_the_new_post_without_admin_actions(self):
@@ -153,7 +192,7 @@ class AiStartupTests(unittest.IsolatedAsyncioTestCase):
             db = Database(path, frozenset({ADMIN}))
             try:
                 self.assertEqual(db.campaign_job(ai_editors.CAMPAIGN_KEY)["state"], "pending")
-                self.assertEqual(db.campaign_job(ai_editors.CAMPAIGN_KEY)["send_at"], "2026-11-28T09:30:00+00:00")
+                self.assertEqual(db.campaign_job(ai_editors.CAMPAIGN_KEY)["send_at"], "2026-11-28T10:00:00+00:00")
                 self.assertEqual(len(db.recent_jobs()), 1)
                 self.assertIsNone(db.campaign_job(intensive.CAMPAIGN_KEY))
                 self.assertIsNone(db.campaign_job(live_event.CAMPAIGN_KEY))

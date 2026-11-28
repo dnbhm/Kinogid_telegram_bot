@@ -5,8 +5,9 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+# Сохраняем идентификатор при переносе времени, чтобы не создавать второй пост.
 CAMPAIGN_KEY = "ai-editors-2026-11-28-1230-msk-auto"
-SEND_AT = datetime(2026, 11, 28, 12, 30, tzinfo=ZoneInfo("Europe/Moscow"))
+SEND_AT = datetime(2026, 11, 28, 13, 0, tzinfo=ZoneInfo("Europe/Moscow"))
 PHOTO = Path(__file__).with_name("assets") / "ai_editors_2026_11_28.png"
 PHOTO_SHA256 = "4b16960ac0cd9a9b19e91e7cfd98a5a39d344aa394a3d3c7c0b60fb5bb9cc5bf"
 
@@ -30,5 +31,5 @@ def register_automatic(db, *, now: datetime | None = None) -> int | None:
     if not PHOTO.is_file() or hashlib.sha256(PHOTO.read_bytes()).hexdigest() != PHOTO_SHA256:
         raise ValueError("Не найдено исходное фото поста про ИИ или файл был изменён")
     return db.ensure_automatic_campaign(
-        CAMPAIGN_KEY, SEND_AT, content_kind="ai_editors", now=now,
+        CAMPAIGN_KEY, SEND_AT, content_kind="ai_editors", now=now, reschedule_pending=True,
     )
