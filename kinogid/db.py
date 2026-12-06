@@ -263,7 +263,7 @@ class Database:
         reschedule_pending: bool = False,
     ) -> int | None:
         """Атомарно создаёт готовую очередь один раз, сохраняя отмену и результат отправки."""
-        if content_kind not in {"intensive", "live_event", "ai_editors"}:
+        if content_kind not in {"intensive", "live_event", "ai_editors", "workshop_opening"}:
             raise ValueError("Unknown automatic campaign")
         current_time = now or utcnow()
         with self.connection:

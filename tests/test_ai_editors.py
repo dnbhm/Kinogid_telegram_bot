@@ -193,7 +193,9 @@ class AiStartupTests(unittest.IsolatedAsyncioTestCase):
             try:
                 self.assertEqual(db.campaign_job(ai_editors.CAMPAIGN_KEY)["state"], "pending")
                 self.assertEqual(db.campaign_job(ai_editors.CAMPAIGN_KEY)["send_at"], "2026-11-28T10:00:00+00:00")
-                self.assertEqual(len(db.recent_jobs()), 1)
+                self.assertEqual(db.connection.execute(
+                    "SELECT COUNT(*) FROM jobs WHERE campaign_key=?", (ai_editors.CAMPAIGN_KEY,)
+                ).fetchone()[0], 1)
                 self.assertIsNone(db.campaign_job(intensive.CAMPAIGN_KEY))
                 self.assertIsNone(db.campaign_job(live_event.CAMPAIGN_KEY))
             finally:

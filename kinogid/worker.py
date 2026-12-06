@@ -12,9 +12,9 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
     TelegramServerError,
 )
-from aiogram.types import FSInputFile, InlineKeyboardMarkup
+from aiogram.types import FSInputFile, InlineKeyboardMarkup, LinkPreviewOptions
 
-from . import ai_editors, intensive, live_event
+from . import ai_editors, intensive, live_event, workshop_opening
 from .db import Database
 from .handlers import send_profile, show_guide
 
@@ -60,7 +60,7 @@ async def lesson_worker(bot: Bot, db: Database) -> None:
 
 async def deliver_job(bot: Bot, db: Database, job) -> None:
     job_id = job["id"]
-    multipart = intensive if job["content_kind"] == "intensive" else None
+    multipart = {"intensive": intensive, "workshop_opening": workshop_opening}.get(job["content_kind"])
     caption_post = {"live_event": live_event, "ai_editors": ai_editors}.get(job["content_kind"])
     if caption_post:
         message_ids = [0]
@@ -105,6 +105,7 @@ async def deliver_job(bot: Bot, db: Database, job) -> None:
             elif multipart:
                 await bot.send_message(
                     chat_id=user_id, text=multipart.TEXT, parse_mode="HTML", reply_markup=markup,
+                    link_preview_options=LinkPreviewOptions(is_disabled=True),
                 )
             else:
                 options = {"reply_markup": markup} if markup and part == len(message_ids) - 1 else {}
